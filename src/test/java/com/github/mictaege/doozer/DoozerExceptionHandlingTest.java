@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import static com.github.mictaege.doozer.Doozer.makeA;
 import static com.github.mictaege.doozer.FaultyPerson.Fields.nickName;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DoozerExceptionHandlingTest {
 
@@ -23,8 +24,11 @@ public class DoozerExceptionHandlingTest {
 
     @Test
     public void shouldHandleExceptionsIfFieldIsMissing() {
-        assertThrows(ObjectModificationException.class, () -> makeA(() -> new FaultyPerson("Sarah", "Klein"),
+        final var ex = assertThrows(ObjectModificationException.class, () -> makeA(() -> new FaultyPerson("Sarah", "Klein"),
                 p -> p.with(nickName, "Sa")));
+        final var msg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
+        assertTrue(msg.contains("nickName"), "message should name the missing field");
+        assertTrue(msg.contains("firstName") && msg.contains("lastName"), "message should list available fields");
     }
 
 }

@@ -89,7 +89,7 @@ public final class Doozer {
                 fieldObj.setAccessible(true);
                 fieldObj.set(obj, be);
             } catch (NoSuchFieldException e) {
-                throw new IllegalArgumentException("The field '" + field + "' is missing");
+                throw new IllegalArgumentException("The field '" + field + "' is missing. Available fields: " + availableFieldNames(obj.getClass()));
             } catch (IllegalAccessException e) {
                 throw new IllegalArgumentException(e);
             }
@@ -105,6 +105,18 @@ public final class Doozer {
                 }
             }
             throw new NoSuchFieldException(name);
+        }
+
+        private static String availableFieldNames(Class<?> cls) {
+            final var names = new java.util.TreeSet<String>();
+            Class<?> current = cls;
+            while (current != null) {
+                for (final Field f : current.getDeclaredFields()) {
+                    names.add(f.getName());
+                }
+                current = current.getSuperclass();
+            }
+            return String.join(", ", names);
         }
 
         /**
