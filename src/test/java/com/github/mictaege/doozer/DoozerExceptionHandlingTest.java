@@ -1,6 +1,7 @@
 package com.github.mictaege.doozer;
 
-import com.github.mictaege.lenientfun.FunctionalRuntimeException;
+import com.github.mictaege.doozer.DoozerException.ObjectCreationException;
+import com.github.mictaege.doozer.DoozerException.ObjectModificationException;
 import org.junit.jupiter.api.Test;
 
 import static com.github.mictaege.doozer.Doozer.makeA;
@@ -11,18 +12,18 @@ public class DoozerExceptionHandlingTest {
 
     @Test
     public void shouldHandleExceptionsDuringObjectCreation() {
-        assertThrows(FunctionalRuntimeException.class, () -> makeA(FaultyPerson::new));
+        assertThrows(ObjectCreationException.class, () -> makeA(FaultyPerson::new));
     }
 
     @Test
     public void shouldHandleExceptionsDuringObjectModificationn() {
-        assertThrows(FunctionalRuntimeException.class, () -> makeA(() -> new FaultyPerson("Sarah", "Klein"),
+        assertThrows(ObjectModificationException.class, () -> makeA(() -> new FaultyPerson("Sarah", "Klein"),
                 p -> p.apply(FaultyPerson::setNickName, "Sa")));
     }
 
     @Test
     public void shouldHandleExceptionsIfFieldIsMissing() {
-        assertThrows(FunctionalRuntimeException.class, () -> makeA(() -> new FaultyPerson("Sarah", "Klein"),
+        assertThrows(ObjectModificationException.class, () -> makeA(() -> new FaultyPerson("Sarah", "Klein"),
                 p -> p.with(nickName, "Sa")));
     }
 

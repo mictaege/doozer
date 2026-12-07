@@ -1,13 +1,14 @@
 package com.github.mictaege.doozer;
 
-import com.github.mictaege.lenientfun.FunctionalRuntimeException;
+import com.github.mictaege.doozer.DoozerException.ObjectCreationException;
+import com.github.mictaege.doozer.DoozerException.ObjectModificationException;
 import com.github.mictaege.lenientfun.LenientBiConsumer;
 import com.github.mictaege.lenientfun.LenientConsumer;
 import com.github.mictaege.lenientfun.LenientSupplier;
 import org.apache.commons.lang3.reflect.FieldUtils;
 
 import java.lang.reflect.Field;
-import java.util.stream.Stream;
+import java.util.Arrays;
 
 import static java.util.Optional.ofNullable;
 
@@ -30,14 +31,14 @@ public final class Doozer {
         try {
             obj = objSupplier.get();
         } catch (final Exception e) {
-            throw new FunctionalRuntimeException("Error during object creation.", e);
+            throw new ObjectCreationException("Error during object creation.", e);
         }
-        Stream.of(objModifier).forEach(
+        Arrays.stream(objModifier).forEach(
                 m -> {
                     try {
                         m.accept(new With<>(obj));
                     } catch (final Exception e) {
-                        throw new FunctionalRuntimeException("Error during object modification.", e);
+                        throw new ObjectModificationException("Error during object modification.", e);
                     }
                 }
         );
@@ -119,7 +120,7 @@ public final class Doozer {
             try {
                 method.accept(obj, with);
             } catch (final Exception e) {
-                throw new FunctionalRuntimeException(e);
+                throw new ObjectModificationException("Error during apply.", e);
             }
         }
 
