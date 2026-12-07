@@ -22,7 +22,6 @@ repositories {
 }
 
 dependencies {
-    api("org.apache.commons:commons-lang3:3.21.0")
     api("com.github.mictaege:lenientfun:1.1")
 
     testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")

@@ -5,12 +5,9 @@ import com.github.mictaege.doozer.DoozerException.ObjectModificationException;
 import com.github.mictaege.lenientfun.LenientBiConsumer;
 import com.github.mictaege.lenientfun.LenientConsumer;
 import com.github.mictaege.lenientfun.LenientSupplier;
-import org.apache.commons.lang3.reflect.FieldUtils;
 
 import java.lang.reflect.Field;
 import java.util.Arrays;
-
-import static java.util.Optional.ofNullable;
 
 /**  It's only meaning of life is to build all kinds of objects as sweet as sugar. */
 public final class Doozer {
@@ -88,12 +85,26 @@ public final class Doozer {
          */
         public <V> void with(String field, V be) {
             try {
-                final Field fieldObj = ofNullable(FieldUtils.getField(obj.getClass(), field, true))
-                        .orElseThrow(() -> new IllegalArgumentException("The field '" + field + "' is missing"));
+                final Field fieldObj = findField(obj.getClass(), field);
+                fieldObj.setAccessible(true);
                 fieldObj.set(obj, be);
+            } catch (NoSuchFieldException e) {
+                throw new IllegalArgumentException("The field '" + field + "' is missing");
             } catch (IllegalAccessException e) {
                 throw new IllegalArgumentException(e);
             }
+        }
+
+        private static Field findField(Class<?> cls, String name) throws NoSuchFieldException {
+            Class<?> current = cls;
+            while (current != null) {
+                try {
+                    return current.getDeclaredField(name);
+                } catch (NoSuchFieldException e) {
+                    current = current.getSuperclass();
+                }
+            }
+            throw new NoSuchFieldException(name);
         }
 
         /**

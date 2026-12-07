@@ -1,7 +1,6 @@
 package com.github.mictaege.doozer;
 
-import org.apache.commons.lang3.Validate;
-
+import java.util.Objects;
 import java.util.UUID;
 
 /** */
@@ -18,8 +17,8 @@ public final class StrongPersonality {
 
     public StrongPersonality(final String firstName, final String lastName) {
         super();
-        Validate.notEmpty(firstName);
-        Validate.notEmpty(lastName);
+        Objects.requireNonNull(firstName, "firstName must not be null or empty");
+        Objects.requireNonNull(lastName, "lastName must not be null or empty");
         this.id = UUID.randomUUID().toString();
         this.firstName = firstName;
         this.lastName = lastName;
@@ -42,7 +41,7 @@ public final class StrongPersonality {
     }
 
     public void setAge(final int age) {
-        Validate.inclusiveBetween(0, 140, age);
+        if (age < 0 || age > 140) throw new IllegalArgumentException("age must be between 0 and 140");
         this.age = age;
     }
 }
