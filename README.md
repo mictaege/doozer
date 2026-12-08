@@ -219,6 +219,20 @@ final Person person = makeA(Person::new,
 ```
 **Solution** Pass the fields name as plain ```Strings```.
 
+### Building records
+
+Records have only final fields, which cannot be set via reflection. Therefore use the `makeA(Class<T>, ...)` overload — it detects records automatically and builds them via their canonical constructor from the buffered `with(...)` values:
+
+```Java
+final AddressRecord address = makeA(AddressRecord.class,
+				a -> a.with(street, "Mainstreet 8"),
+				a -> a.with(zip, "60311"),
+				a -> a.with(town, "Frankfurt"),
+				a -> a.with(country, "DE")
+				);
+```
+All record components must be given a value — missing ones are reported before construction. `apply(...)` is not supported for records, and supplier-based `makeA(AddressRecord::new, ...)` fails with a hint to use the `Class` overload.
+
 ## Further thoughts
 
 At the first glance you may like _doozer_ because it helps you to avoid writing bothersome boilerplate code. But the real benefit of _doozer_ is that it will help you to become extraordinary flexible, without the least need to weaken your objects API.

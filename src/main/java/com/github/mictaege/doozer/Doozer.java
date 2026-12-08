@@ -6,8 +6,16 @@ import com.github.mictaege.lenientfun.LenientBiConsumer;
 import com.github.mictaege.lenientfun.LenientConsumer;
 import com.github.mictaege.lenientfun.LenientSupplier;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**  It's only meaning of life is to build all kinds of objects as sweet as sugar. */
 public final class Doozer {
@@ -30,6 +38,34 @@ public final class Doozer {
         } catch (final Exception e) {
             throw new ObjectCreationException("Error during object creation.", e);
         }
+        applyModifiers(obj, objModifier);
+        return obj;
+    }
+
+    /**
+     * @param type Either a normal class (instantiated via its no-arg constructor) or a record
+     *             (built via its canonical constructor from the buffered with(...) values)
+     * @param objModifier Endless list of lambdas to modify the object
+     * @param <T> The type of the object to make
+     * @return The object
+     */
+    public static <T> T makeA(final Class<T> type, final LenientConsumer<With<T>>... objModifier) {
+        if (type.isRecord()) {
+            return makeARecord(type, objModifier);
+        }
+        final T obj;
+        try {
+            final Constructor<T> constructor = type.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            obj = constructor.newInstance();
+        } catch (final Exception e) {
+            throw new ObjectCreationException("Error during object creation.", e);
+        }
+        applyModifiers(obj, objModifier);
+        return obj;
+    }
+
+    private static <T> void applyModifiers(final T obj, final LenientConsumer<With<T>>... objModifier) {
         Arrays.stream(objModifier).forEach(
                 m -> {
                     try {
@@ -39,7 +75,38 @@ public final class Doozer {
                     }
                 }
         );
-        return obj;
+    }
+
+    private static <T> T makeARecord(final Class<T> type, final LenientConsumer<With<T>>... objModifier) {
+        final With<T> with = new With<>(type);
+        Arrays.stream(objModifier).forEach(
+                m -> {
+                    try {
+                        m.accept(with);
+                    } catch (final Exception e) {
+                        throw new ObjectModificationException("Error during object modification.", e);
+                    }
+                }
+        );
+        final RecordComponent[] components = type.getRecordComponents();
+        final List<String> missing = new ArrayList<>();
+        for (final RecordComponent component : components) {
+            if (!with.buffer.containsKey(component.getName())) {
+                missing.add(component.getName());
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("Missing values for record components of " + type.getSimpleName() + ": " + String.join(", ", missing));
+        }
+        try {
+            final Class<?>[] componentTypes = Arrays.stream(components).map(RecordComponent::getType).toArray(Class<?>[]::new);
+            final Constructor<T> constructor = type.getDeclaredConstructor(componentTypes);
+            constructor.setAccessible(true);
+            final Object[] args = Arrays.stream(components).map(c -> with.buffer.get(c.getName())).toArray();
+            return constructor.newInstance(args);
+        } catch (final Exception e) {
+            throw new ObjectCreationException("Error during record creation.", e);
+        }
     }
 
     /**
@@ -57,10 +124,19 @@ public final class Doozer {
     public static class With<T> {
 
         private final T obj;
+        private final Class<T> recordType;
+        private final Map<String, Object> buffer = new LinkedHashMap<>();
 
         With(final T obj) {
             super();
             this.obj = obj;
+            this.recordType = null;
+        }
+
+        With(final Class<T> recordType) {
+            super();
+            this.obj = null;
+            this.recordType = recordType;
         }
 
         /**
@@ -84,6 +160,17 @@ public final class Doozer {
          * @param <V> The type of the value
          */
         public <V> void with(String field, V be) {
+            if (recordType != null) {
+                final List<String> componentNames = Arrays.stream(recordType.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toList());
+                if (!componentNames.contains(field)) {
+                    throw new IllegalArgumentException("The record component '" + field + "' is missing. Available components: " + String.join(", ", componentNames));
+                }
+                buffer.put(field, be);
+                return;
+            }
+            if (obj.getClass().isRecord()) {
+                throw new IllegalArgumentException("Records cannot be modified via field access. Use makeA(" + obj.getClass().getSimpleName() + ".class, ...) instead.");
+            }
             try {
                 final Field fieldObj = findField(obj.getClass(), field);
                 fieldObj.setAccessible(true);
@@ -140,6 +227,9 @@ public final class Doozer {
          * @param <V> The type of the value
          */
         public <V> void apply(final LenientBiConsumer<T, V> method, final V with) {
+            if (recordType != null) {
+                throw new IllegalArgumentException("apply is not supported for records, since records have no mutable state after construction.");
+            }
             try {
                 method.accept(obj, with);
             } catch (final Exception e) {

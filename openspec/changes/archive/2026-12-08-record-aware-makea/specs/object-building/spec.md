@@ -14,8 +14,9 @@ normal classes and records through one entry point, detecting the kind via `Clas
   apply modifiers exactly as `makeA(LenientSupplier, ...)` does.
 - For a record, `makeA(Class<T>, ...)` SHALL resolve the canonical constructor from the record
   components, collect the `with(...)` values by component name, and invoke the constructor with
-  the values in component order. A record component without a `with(...)` value SHALL be passed
-  as null (or the primitive default) and reported in the error if construction fails.
+  the values in component order. Before invoking the constructor, `makeA(Class<T>, ...)` SHALL
+  fail fast with an error listing every record component that has no `with(...)` value, instead
+  of passing null/primitive defaults silently.
 
 #### Scenario: Simple object with default constructor
 - **WHEN** `makeA(Person::new, p -> p.with(firstName, "Sarah"), p -> p.with(lastName, "Klein"))` is called
@@ -30,8 +31,20 @@ normal classes and records through one entry point, detecting the kind via `Clas
 - **THEN** the returned `Person` has firstName "Sarah"
 
 #### Scenario: Build a record via Class overload
-- **WHEN** `makeA(AddressRecord.class, p -> p.with(street, "Mainstreet 8"), p -> p.with(town, "Frankfurt"))` is called, where `AddressRecord` is a record with components street, zip, town, country
-- **THEN** the returned record has street "Mainstreet 8" and town "Frankfurt"
+- **WHEN** `makeA(AddressRecord.class, p -> p.with(street, "Mainstreet 8"), p -> p.with(zip, "60311"), p -> p.with(town, "Frankfurt"), p -> p.with(country, "DE"))` is called, where `AddressRecord` is a record with components street, zip, town, country
+- **THEN** the returned record has street "Mainstreet 8", zip "60311", town "Frankfurt", country "DE"
+
+#### Scenario: Fail fast on missing record components
+- **WHEN** `makeA(AddressRecord.class, p -> p.with(street, "Mainstreet 8"), p -> p.with(town, "Frankfurt"))` is called, where `AddressRecord` has components street, zip, town, country
+- **THEN** an error is thrown before construction listing the missing components zip and country
+
+#### Scenario: Unknown with() name on a record lists component names
+- **WHEN** `makeA(AddressRecord.class, p -> p.with("streat", "Mainstreet 8"))` is called
+- **THEN** an error is thrown listing the available record component names (street, zip, town, country)
+
+#### Scenario: Nested records compose
+- **WHEN** `makeA(PersonRecord.class, p -> p.with(name, "Sarah"), p -> p.with(address, makeA(AddressRecord.class, a -> a.with(street, "Mainstreet 8"), a -> a.with(zip, "60311"), a -> a.with(town, "Frankfurt"), a -> a.with(country, "DE"))))` is called
+- **THEN** the returned `PersonRecord` has name "Sarah" and a fully built `AddressRecord`
 
 ### Requirement: `apply` calls the object's accessible API
 
@@ -47,3 +60,15 @@ clear error because records have no mutable state after construction.
 #### Scenario: apply rejected for records
 - **WHEN** `makeA(SomeRecord.class, p -> p.apply(SomeRecord::someSetter, "x"))` is called
 - **THEN** an error is thrown explaining that apply is not supported for records
+
+## ADDED Requirements
+
+### Requirement: Supplier-based `makeA` on a record fails with a clear message
+
+`makeA(LenientSupplier<T>, ...)` and `makeFrom(...)` SHALL detect when the supplied object is a
+record and fail with a clear error message directing the caller to the `makeA(Class<T>, ...)`
+overload, since record fields cannot be set via reflection.
+
+#### Scenario: Supplier-based makeA on a record
+- **WHEN** `makeA(AddressRecord::new, p -> p.with(street, "Mainstreet 8"))` is called, where `AddressRecord` is a record
+- **THEN** an error is thrown explaining that records cannot be modified via field access and that `makeA(AddressRecord.class, ...)` should be used
