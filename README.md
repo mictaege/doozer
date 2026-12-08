@@ -233,6 +233,18 @@ final AddressRecord address = makeA(AddressRecord.class,
 ```
 All record components must be given a value — missing ones are reported before construction. `apply(...)` is not supported for records, and supplier-based `makeA(AddressRecord::new, ...)` fails with a hint to use the `Class` overload.
 
+### Typed field references
+
+Instead of an enum constant or a plain string, `with`/`but` also accept an accessor method reference. The field name is derived from the accessor (`getFirstName` -> `firstName`, `isActive` -> `active`, record component `street()` -> `street`), matched exactly first and case-insensitively as a fallback — so a renamed field or accessor fails at compile time, not at test runtime:
+
+```Java
+final Person person = makeA(Person::new,
+				p -> p.with(Person::getFirstName, "Sarah"),
+				p -> p.with(Person::getLastName, "Klein")
+				);
+```
+The enum-based and String-based variants remain available for objects from 3rd party libraries.
+
 ## Further thoughts
 
 At the first glance you may like _doozer_ because it helps you to avoid writing bothersome boilerplate code. But the real benefit of _doozer_ is that it will help you to become extraordinary flexible, without the least need to weaken your objects API.

@@ -6,8 +6,11 @@ import com.github.mictaege.lenientfun.LenientBiConsumer;
 import com.github.mictaege.lenientfun.LenientConsumer;
 import com.github.mictaege.lenientfun.LenientSupplier;
 
+import java.beans.Introspector;
+import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -207,9 +210,67 @@ public final class Doozer {
         }
 
         /**
+         * @param field An accessor method reference that defines the field of the object to modify,
+         *              e.g. 'Person::getFirstName'. The field name is derived from the accessor name.
+         * @param be The value for the field
+         * @param <V> The type of the value
+         */
+        public <V> void with(final FieldAccessor<T, V> field, final V be) {
+            with(resolveFieldName(deriveFieldName(accessorMethodName(field))), be);
+        }
+
+        private static String accessorMethodName(final FieldAccessor<?, ?> accessor) {
+            try {
+                final Method writeReplace = accessor.getClass().getDeclaredMethod("writeReplace");
+                writeReplace.setAccessible(true);
+                final SerializedLambda lambda = (SerializedLambda) writeReplace.invoke(accessor);
+                return lambda.getImplMethodName();
+            } catch (final Exception e) {
+                throw new IllegalArgumentException("Could not resolve the accessor method reference. Use the enum- or String-based with(...) variant instead.", e);
+            }
+        }
+
+        private static String deriveFieldName(final String methodName) {
+            String name = methodName;
+            if (name.startsWith("get") && name.length() > 3) {
+                name = name.substring(3);
+            } else if (name.startsWith("is") && name.length() > 2) {
+                name = name.substring(2);
+            }
+            return Introspector.decapitalize(name);
+        }
+
+        private String resolveFieldName(final String derived) {
+            final List<String> names;
+            if (recordType != null) {
+                names = Arrays.stream(recordType.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toList());
+            } else {
+                names = Arrays.stream(availableFieldNames(obj.getClass()).split(", ")).collect(Collectors.toList());
+            }
+            if (names.contains(derived)) {
+                return derived;
+            }
+            final List<String> caseInsensitive = names.stream().filter(n -> n.equalsIgnoreCase(derived)).collect(Collectors.toList());
+            if (caseInsensitive.size() == 1) {
+                return caseInsensitive.get(0);
+            }
+            if (caseInsensitive.size() > 1) {
+                throw new IllegalArgumentException("The accessor-derived name '" + derived + "' is ambiguous. Matching fields: " + String.join(", ", caseInsensitive));
+            }
+            throw new IllegalArgumentException("The field '" + derived + "' is missing. Available fields: " + String.join(", ", names));
+        }
+
+        /**
          * @see #with(Enum, Object)
          */
         public <V> void but(final Enum<?> field, final V be) {
+            with(field, be);
+        }
+
+        /**
+         * @see #with(FieldAccessor, Object)
+         */
+        public <V> void but(final FieldAccessor<T, V> field, final V be) {
             with(field, be);
         }
 
