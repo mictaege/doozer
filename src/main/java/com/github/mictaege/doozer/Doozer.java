@@ -120,6 +120,113 @@ public final class Doozer {
     }
 
     /**
+     * No-arg overload resolving the zero-modifier ambiguity between the lambda-based and
+     * DSL-based varargs overloads of {@link #makeA(Class, LenientConsumer[])} and
+     * {@link #makeA(Class, ObjModifier[])}.
+     *
+     * @param type The class of the object to make
+     * @param <T> The type of the object to make
+     * @return The object
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T makeA(final Class<T> type) {
+        return makeA(type, (LenientConsumer<With<T>>[]) new LenientConsumer[0]);
+    }
+
+    /**
+     * DSL-based variant of {@link #makeA(Class, LenientConsumer[])}: modifiers are plain
+     * static-imported calls ({@link #with(Enum, Object)}, {@link #but(Enum, Object)},
+     * {@link #apply(LenientBiConsumer, Object)}) instead of lambdas.
+     *
+     * @param type Either a normal class or a record
+     * @param modifiers Modifiers produced by the static factories
+     * @param <T> The type of the object to make
+     * @return The object
+     */
+    @SafeVarargs
+    public static <T> T makeA(final Class<T> type, final ObjModifier<T>... modifiers) {
+        @SuppressWarnings("unchecked")
+        final LenientConsumer<With<T>>[] consumers = Arrays.stream(modifiers)
+                .map(m -> (LenientConsumer<With<T>>) m::applyTo)
+                .toArray(LenientConsumer[]::new);
+        return makeA(type, consumers);
+    }
+
+    /**
+     * Static modifier factory for the DSL form of {@link #makeA(Class, ObjModifier[])}.
+     *
+     * @param field The enum constant naming the field
+     * @param be The value for the field
+     * @param <T> The type of the object to modify (inferred from the enclosing makeA call)
+     * @param <V> The type of the value
+     * @return A modifier to pass to {@code makeA}
+     */
+    public static <T, V> ObjModifier<T> with(final Enum<?> field, final V be) {
+        return ObjModifier.withField(field, be);
+    }
+
+    /**
+     * Static modifier factory for the DSL form of {@link #makeA(Class, ObjModifier[])}.
+     *
+     * @param field The name of the field
+     * @param be The value for the field
+     * @param <T> The type of the object to modify (inferred from the enclosing makeA call)
+     * @param <V> The type of the value
+     * @return A modifier to pass to {@code makeA}
+     */
+    public static <T, V> ObjModifier<T> with(final String field, final V be) {
+        return ObjModifier.withField(field, be);
+    }
+
+    /**
+     * @see #with(Enum, Object)
+     */
+    public static <T, V> ObjModifier<T> but(final Enum<?> field, final V be) {
+        return ObjModifier.withField(field, be);
+    }
+
+    /**
+     * @see #with(String, Object)
+     */
+    public static <T, V> ObjModifier<T> but(final String field, final V be) {
+        return ObjModifier.withField(field, be);
+    }
+
+    /**
+     * Static modifier factory using a typed accessor method reference, e.g.
+     * {@code with(Person::getFirstName, "Sarah")}.
+     *
+     * @param field The accessor method reference naming the field
+     * @param be The value for the field
+     * @param <T> The type of the object to modify (inferred from the enclosing makeA call)
+     * @param <V> The type of the value
+     * @return A modifier to pass to {@code makeA}
+     */
+    public static <T, V> ObjModifier<T> with(final FieldAccessor<T, V> field, final V be) {
+        return ObjModifier.withAccessor(field, be);
+    }
+
+    /**
+     * @see #with(FieldAccessor, Object)
+     */
+    public static <T, V> ObjModifier<T> but(final FieldAccessor<T, V> field, final V be) {
+        return ObjModifier.withAccessor(field, be);
+    }
+
+    /**
+     * Static modifier factory for the DSL form of {@link #makeA(Class, ObjModifier[])}.
+     *
+     * @param method Method reference to invoke on the built object
+     * @param with The value to pass
+     * @param <T> The type of the object to modify (inferred from the enclosing makeA call)
+     * @param <V> The type of the value
+     * @return A modifier to pass to {@code makeA}
+     */
+    public static <T, V> ObjModifier<T> apply(final LenientBiConsumer<T, V> method, final V with) {
+        return ObjModifier.applyMethod(method, with);
+    }
+
+    /**
      * A modification of the object.
      *
      * @param <T> The type of the object
