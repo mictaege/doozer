@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "com.github.mictaege"
-version = "2026.2"
+version = "2026.3"
 
 tasks.wrapper {
     gradleVersion = "9.8.2"
