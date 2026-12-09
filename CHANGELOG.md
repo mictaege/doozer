@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.2
+
+- Supplier-based DSL overloads: `makeA`/`makeFrom(LenientSupplier, ObjModifier...)` so the static-import DSL also works with constructor references and lambdas
+
 ## 2026.1
 
 - **fluent-static-dsl**: static-import modifier DSL — `makeA(Person.class, with(firstName, "Sarah"))` without the lambda wrapper, via new `ObjModifier<T>` and static `with`/`but`/`apply` factories on `Doozer`
