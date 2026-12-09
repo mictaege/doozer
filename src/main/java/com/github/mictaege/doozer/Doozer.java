@@ -475,7 +475,6 @@ public final class Doozer {
          * Runs an arbitrary action on the built object, e.g. a complex setter chain.
          *
          * @param action The action to run on the object
-         * @param <T> The type of the object
          */
         public void apply(final LenientConsumer<T> action) {
             if (recordType != null) {
