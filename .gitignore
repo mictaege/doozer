@@ -3,3 +3,7 @@
 **/.gradle
 **/build
 **/out
+
+# AI agent tooling (local only)
+/.agents/
+/.vibe/

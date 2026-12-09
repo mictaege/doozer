@@ -1,0 +1,46 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+context: |
+  doozer is a minimalistic Java framework that lets you create any Java objects with a fluent,
+  readable syntax (makeA/makeFrom with with()/but()/apply()), helpful especially in integration
+  and acceptance test scenarios for building complex object trees. It manipulates instance fields
+  directly (including immutable and inherited ones) via an enum-based field meta-information
+  contract declared inside the target classes.
+
+  Stack: Java (src/main/java, tests in src/test/java), Gradle Kotlin DSL (build.gradle.kts),
+  java-library + Kotlin JVM plugin; build and test via ./gradlew. Tests use JUnit Jupiter 6.
+  Published via org.jreleaser to Maven Central as com.github.mictaege:doozer.
+  License Apache-2.0. Credentials from Gradle properties/env only.
+
+  Conventions for changes:
+  - The public API is the Doozer entry point (makeA/makeFrom/with/but/apply) plus the
+    lenientfun functional interfaces from com.github.mictaege:lenientfun — treat any change
+    here as a potential breaking API change for consumers.
+  - Favor small, additive, backward-compatible API changes.
+  - User-facing docs: README.md.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

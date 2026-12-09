@@ -219,6 +219,55 @@ final Person person = makeA(Person::new,
 ```
 **Solution** Pass the fields name as plain ```Strings```.
 
+### Building records
+
+Records have only final fields, which cannot be set via reflection. Therefore use the `makeA(Class<T>, ...)` overload — it detects records automatically and builds them via their canonical constructor from the buffered `with(...)` values:
+
+```Java
+final AddressRecord address = makeA(AddressRecord.class,
+				a -> a.with(street, "Mainstreet 8"),
+				a -> a.with(zip, "60311"),
+				a -> a.with(town, "Frankfurt"),
+				a -> a.with(country, "DE")
+				);
+```
+All record components must be given a value — missing ones are reported before construction. `apply(...)` is not supported for records, and supplier-based `makeA(AddressRecord::new, ...)` fails with a hint to use the `Class` overload.
+
+### Typed field references
+
+Instead of an enum constant or a plain string, `with`/`but` also accept an accessor method reference. The field name is derived from the accessor (`getFirstName` -> `firstName`, `isActive` -> `active`, record component `street()` -> `street`), matched exactly first and case-insensitively as a fallback — so a renamed field or accessor fails at compile time, not at test runtime:
+
+```Java
+final Person person = makeA(Person::new,
+				p -> p.with(Person::getFirstName, "Sarah"),
+				p -> p.with(Person::getLastName, "Klein")
+				);
+```
+The enum-based and String-based variants remain available for objects from 3rd party libraries.
+
+### Static-import DSL
+
+If the `p -> p.` prefix bothers you, static-import the modifier factories and write modifiers as plain calls:
+
+```Java
+import static com.github.mictaege.doozer.Doozer.makeA;
+import static com.github.mictaege.doozer.Doozer.with;
+import static com.github.mictaege.doozer.Doozer.apply;
+import static com.github.mictaege.doozer.Person.Fields.*;
+
+final Person person = makeA(Person.class,
+		with(firstName, "Sarah"),
+		with(lastName, "Klein"),
+		with(age, 47),
+		with(address, makeA(Address.class,
+				with(street, "Mainstreet 8"),
+				with(zip, "49432"))),
+		apply(Person::setNickName, "Sa")
+);
+```
+
+Nested `makeA(...)` calls compose naturally. The lambda-based form stays available for backward compatibility.
+
 ## Further thoughts
 
 At the first glance you may like _doozer_ because it helps you to avoid writing bothersome boilerplate code. But the real benefit of _doozer_ is that it will help you to become extraordinary flexible, without the least need to weaken your objects API.

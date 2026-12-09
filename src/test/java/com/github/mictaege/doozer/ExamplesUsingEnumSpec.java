@@ -1,7 +1,7 @@
 package com.github.mictaege.doozer;
 
 import com.github.mictaege.lenientfun.LenientSupplier;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 
@@ -15,7 +15,7 @@ import static com.github.mictaege.doozer.Subject.Fields.id;
 import static com.github.mictaege.doozer.Subject.Fields.notes;
 import static java.util.Arrays.asList;
 import static org.hamcrest.CoreMatchers.*;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 
 /** */
