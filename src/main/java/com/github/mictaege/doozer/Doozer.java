@@ -281,6 +281,18 @@ public final class Doozer {
     }
 
     /**
+     * Static modifier factory running an arbitrary action on the built object, e.g. a complex
+     * setter chain: {@code apply(s -> s.get(key).setStockLocation(compartment))}.
+     *
+     * @param action The action to run on the object
+     * @param <T> The type of the object to modify (inferred from the enclosing makeA call)
+     * @return A modifier to pass to {@code makeA}
+     */
+    public static <T> ObjModifier<T> apply(final LenientConsumer<T> action) {
+        return ObjModifier.applyAction(action);
+    }
+
+    /**
      * A modification of the object.
      *
      * @param <T> The type of the object
@@ -454,6 +466,23 @@ public final class Doozer {
             }
             try {
                 method.accept(obj, with);
+            } catch (final Exception e) {
+                throw new ObjectModificationException("Error during apply.", e);
+            }
+        }
+
+        /**
+         * Runs an arbitrary action on the built object, e.g. a complex setter chain.
+         *
+         * @param action The action to run on the object
+         * @param <T> The type of the object
+         */
+        public void apply(final LenientConsumer<T> action) {
+            if (recordType != null) {
+                throw new IllegalArgumentException("apply is not supported for records, since records have no mutable state after construction.");
+            }
+            try {
+                action.accept(obj);
             } catch (final Exception e) {
                 throw new ObjectModificationException("Error during apply.", e);
             }

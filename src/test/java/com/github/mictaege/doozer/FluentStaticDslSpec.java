@@ -84,6 +84,16 @@ public class FluentStaticDslSpec {
     }
 
     @Test
+    public void shouldApplyComplexActionViaDsl() {
+        final Person person = makeA(Person.class,
+                with(firstName, "Sarah"),
+                apply(p -> p.getAddress().setStreet("Mainstreet 8")));
+
+        assertThat(person.getFirstName(), is("Sarah"));
+        assertThat(person.getAddress().getStreet(), is("Mainstreet 8"));
+    }
+
+    @Test
     public void shouldBuildWithNoModifiers() {
         final Person person = makeA(Person.class);
 
