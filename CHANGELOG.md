@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.3
+
+- `apply(LenientConsumer)` static factory in the DSL for complex action chains, e.g. `apply(s -> s.get(key).setStockLocation(loc))`
+
 ## 2026.2
 
 - Supplier-based DSL overloads: `makeA`/`makeFrom(LenientSupplier, ObjModifier...)` so the static-import DSL also works with constructor references and lambdas
