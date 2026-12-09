@@ -21,8 +21,18 @@ import org.junit.jupiter.api.Test;
 public class FluentStaticDslSpec {
 
     @Test
-    public void shouldBuildSimpleObjectViaDsl() {
+    public void shouldBuildSimpleObjectViaDslFromClass() {
         final Person person = makeA(Person.class,
+                with(firstName, "Sarah"),
+                with(lastName, "Klein"));
+
+        assertThat(person.getFirstName(), is("Sarah"));
+        assertThat(person.getLastName(), is("Klein"));
+    }
+
+    @Test
+    public void shouldBuildSimpleObjectViaFromSupplier() {
+        final Person person = makeA(Person::new,
                 with(firstName, "Sarah"),
                 with(lastName, "Klein"));
 

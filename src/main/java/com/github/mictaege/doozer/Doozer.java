@@ -120,6 +120,60 @@ public final class Doozer {
     }
 
     /**
+     * @see #makeA(LenientSupplier, ObjModifier[])
+     */
+    @SafeVarargs
+    public static <T> T makeFrom(final LenientSupplier<T> objSupplier, final ObjModifier<T>... modifiers) {
+        return makeA(objSupplier, modifiers);
+    }
+
+    /**
+     * No-arg overload resolving the zero-modifier ambiguity between the lambda-based and
+     * DSL-based varargs overloads of {@link #makeFrom(LenientSupplier, LenientConsumer[])} and
+     * {@link #makeFrom(LenientSupplier, ObjModifier[])}.
+     *
+     * @param objSupplier A constructor reference or lambda creating the object
+     * @param <T> The type of the object to make
+     * @return The object
+     */
+    public static <T> T makeFrom(final LenientSupplier<T> objSupplier) {
+        return makeA(objSupplier);
+    }
+
+    /**
+     * No-arg overload resolving the zero-modifier ambiguity between the lambda-based and
+     * DSL-based varargs overloads of {@link #makeA(LenientSupplier, LenientConsumer[])} and
+     * {@link #makeA(LenientSupplier, ObjModifier[])}.
+     *
+     * @param objSupplier A constructor reference or lambda creating the object
+     * @param <T> The type of the object to make
+     * @return The object
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T makeA(final LenientSupplier<T> objSupplier) {
+        return makeA(objSupplier, (LenientConsumer<With<T>>[]) new LenientConsumer[0]);
+    }
+
+    /**
+     * DSL-based variant of {@link #makeA(LenientSupplier, LenientConsumer[])}: modifiers are plain
+     * static-imported calls ({@link #with(Enum, Object)}, {@link #but(Enum, Object)},
+     * {@link #apply(LenientBiConsumer, Object)}) instead of lambdas.
+     *
+     * @param objSupplier A constructor reference or lambda creating the object
+     * @param modifiers Modifiers produced by the static factories
+     * @param <T> The type of the object to make
+     * @return The object
+     */
+    @SafeVarargs
+    public static <T> T makeA(final LenientSupplier<T> objSupplier, final ObjModifier<T>... modifiers) {
+        @SuppressWarnings("unchecked")
+        final LenientConsumer<With<T>>[] consumers = Arrays.stream(modifiers)
+                .map(m -> (LenientConsumer<With<T>>) m::applyTo)
+                .toArray(LenientConsumer[]::new);
+        return makeA(objSupplier, consumers);
+    }
+
+    /**
      * No-arg overload resolving the zero-modifier ambiguity between the lambda-based and
      * DSL-based varargs overloads of {@link #makeA(Class, LenientConsumer[])} and
      * {@link #makeA(Class, ObjModifier[])}.
