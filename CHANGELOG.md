@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.4
+
+- Kotlin support for typed field references: `with`/`but` now also resolve Kotlin property references (`KPerson::firstName`) and Java accessor references written from Kotlin (`Person::getFirstName`); plain lambdas fail with a clear error listing the available fields. All Java specs are mirrored as Kotlin specs under `src/test/kotlin`; the published POM stays Java-only (no kotlin-stdlib)
+
 ## 2026.3
 
 - `apply(LenientConsumer)` static factory in the DSL for complex action chains, e.g. `apply(s -> s.get(key).setStockLocation(loc))`
