@@ -245,6 +245,37 @@ final Person person = makeA(Person::new,
 ```
 The enum-based and String-based variants remain available for objects from 3rd party libraries.
 
+#### Kotlin
+
+Doozer works from Kotlin as well. For Kotlin classes use a property reference (`KPerson::firstName`); for Java classes use the accessor method reference (`Person::getFirstName`), exactly as in Java. Note that a Kotlin property named `isActive` keeps its `is` prefix in the backing field and resolves correctly:
+
+```kotlin
+val person = makeA(::KPerson, { p: Doozer.With<KPerson> ->
+	p.with(KPerson::firstName, "Sarah")
+	p.with(KPerson::lastName, "Klein")
+})
+
+val javaPerson = makeA(::Person, { p: Doozer.With<Person> ->
+	p.with(Person::getFirstName, "Sarah")
+})
+```
+
+Because the modifier parameters are Java varargs, Kotlin needs the parenthesized lambda form with an explicit `Doozer.With<T>` type (a trailing lambda does not compile). The static-import DSL and the record `Class` overload work too:
+
+```kotlin
+val person = makeA(::KPerson,
+	with(KPerson::firstName, "Sarah"))
+
+val address = makeA(AddressRecord::class.java, { a: Doozer.With<AddressRecord> ->
+	a.with(AddressRecord::street, "Mainstreet 8")
+	a.with(AddressRecord::zip, "60311")
+	a.with(AddressRecord::town, "Frankfurt")
+	a.with(AddressRecord::country, "DE")
+})
+```
+
+Only references carry a name — a plain lambda like `{ it.firstName }` is rejected with an error listing the available fields.
+
 ### Static-import DSL
 
 If the `p -> p.` prefix bothers you, static-import the modifier factories and write modifiers as plain calls:
