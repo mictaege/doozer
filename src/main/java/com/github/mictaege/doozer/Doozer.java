@@ -7,16 +7,24 @@ import com.github.mictaege.lenientfun.LenientConsumer;
 import com.github.mictaege.lenientfun.LenientSupplier;
 
 import java.beans.Introspector;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -389,18 +397,125 @@ public final class Doozer {
          * @param <V> The type of the value
          */
         public <V> void with(final FieldAccessor<T, V> field, final V be) {
-            with(resolveFieldName(deriveFieldName(accessorMethodName(field))), be);
+            with(resolveFieldName(fieldNameCandidates(serializedLambda(field))), be);
         }
 
-        private static String accessorMethodName(final FieldAccessor<?, ?> accessor) {
-            try {
-                final Method writeReplace = accessor.getClass().getDeclaredMethod("writeReplace");
-                writeReplace.setAccessible(true);
-                final SerializedLambda lambda = (SerializedLambda) writeReplace.invoke(accessor);
-                return lambda.getImplMethodName();
-            } catch (final Exception e) {
-                throw new IllegalArgumentException("Could not resolve the accessor method reference. Use the enum- or String-based with(...) variant instead.", e);
+        /**
+         * Extracts the SerializedLambda of an accessor reference. The writeReplace method is
+         * looked up along the class hierarchy, because Kotlin class-mode references declare it on
+         * a superclass rather than on the generated class; a full serialization round-trip serves
+         * as fallback.
+         */
+        private static SerializedLambda serializedLambda(final FieldAccessor<?, ?> accessor) {
+            Class<?> current = accessor.getClass();
+            while (current != null) {
+                try {
+                    final Method writeReplace = current.getDeclaredMethod("writeReplace");
+                    writeReplace.setAccessible(true);
+                    return (SerializedLambda) writeReplace.invoke(accessor);
+                } catch (final NoSuchMethodException e) {
+                    current = current.getSuperclass();
+                } catch (final Exception e) {
+                    break;
+                }
             }
+            try {
+                final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                try (final ObjectOutputStream out = new ObjectOutputStream(buffer)) {
+                    out.writeObject(accessor);
+                }
+                try (final ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(buffer.toByteArray()))) {
+                    if (in.readObject() instanceof SerializedLambda lambda) {
+                        return lambda;
+                    }
+                }
+            } catch (final Exception ignored) {
+                // handled by the error below
+            }
+            throw new IllegalArgumentException("Could not resolve the accessor method reference. Use the enum- or String-based with(...) variant instead.");
+        }
+
+        /**
+         * Derives the candidate field names of an accessor reference: the names of captured Kotlin
+         * callable references (the Kotlin compiler compiles property/function references to
+         * lambdas that carry the KProperty/KFunction as a captured argument) and the referenced
+         * impl method name. For synthetic impl names produced by the Kotlin compiler (e.g.
+         * "main$getFirstName") only the segment after the last '$' carries the referenced name.
+         * Each candidate is added both raw and with a stripped get/is prefix, so the Java
+         * convention (isActive() -> field "active") and the Kotlin convention (property "isActive"
+         * -> backing field "isActive") both resolve.
+         */
+        private static List<String> fieldNameCandidates(final SerializedLambda lambda) {
+            final List<String> candidates = new ArrayList<>();
+            for (int i = 0; i < lambda.getCapturedArgCount(); i++) {
+                final String name = kotlinCallableName(lambda.getCapturedArg(i));
+                if (name != null) {
+                    addCandidate(candidates, name);
+                }
+            }
+            String implName = lambda.getImplMethodName();
+            if (implName != null && implName.indexOf('$') >= 0) {
+                final String tail = implName.substring(implName.lastIndexOf('$') + 1);
+                implName = isIdentifierLike(tail) ? tail : null;
+            }
+            if (implName != null) {
+                addCandidate(candidates, implName);
+            }
+            return candidates;
+        }
+
+        private static void addCandidate(final List<String> candidates, final String name) {
+            if (!candidates.contains(name)) {
+                candidates.add(name);
+            }
+            final String stripped = deriveFieldName(name);
+            if (!candidates.contains(stripped)) {
+                candidates.add(stripped);
+            }
+        }
+
+        private static boolean isIdentifierLike(final String name) {
+            return !name.isEmpty() && Character.isJavaIdentifierStart(name.charAt(0));
+        }
+
+        /**
+         * Reads the name of a Kotlin callable reference without requiring kotlin-stdlib at
+         * runtime: the kotlin.reflect.KCallable interface is matched by name and getName() is
+         * invoked reflectively. Returns null for any other captured argument (e.g. the receiver of
+         * a bound Java method reference).
+         */
+        private static String kotlinCallableName(final Object arg) {
+            if (arg == null || !implementsInterfaceNamed(arg.getClass(), "kotlin.reflect.KCallable")) {
+                return null;
+            }
+            try {
+                return (String) arg.getClass().getMethod("getName").invoke(arg);
+            } catch (final Exception e) {
+                return null;
+            }
+        }
+
+        private static boolean implementsInterfaceNamed(Class<?> cls, final String interfaceName) {
+            final Set<Class<?>> seen = new HashSet<>();
+            final Deque<Class<?>> queue = new ArrayDeque<>();
+            queue.add(cls);
+            while (!queue.isEmpty()) {
+                final Class<?> current = queue.poll();
+                if (current == null || !seen.add(current)) {
+                    continue;
+                }
+                for (final Class<?> iface : current.getInterfaces()) {
+                    if (iface.getName().equals(interfaceName)) {
+                        return true;
+                    }
+                    queue.add(iface);
+                }
+                final Class<?> superclass = current.getSuperclass();
+                if (superclass != null) {
+                    queue.add(superclass);
+                }
+            }
+            return false;
         }
 
         private static String deriveFieldName(final String methodName) {
@@ -413,24 +528,32 @@ public final class Doozer {
             return Introspector.decapitalize(name);
         }
 
-        private String resolveFieldName(final String derived) {
+        private String resolveFieldName(final List<String> candidates) {
             final List<String> names;
             if (recordType != null) {
                 names = Arrays.stream(recordType.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toList());
             } else {
                 names = Arrays.stream(availableFieldNames(obj.getClass()).split(", ")).collect(Collectors.toList());
             }
-            if (names.contains(derived)) {
-                return derived;
+            for (final String candidate : candidates) {
+                if (names.contains(candidate)) {
+                    return candidate;
+                }
             }
-            final List<String> caseInsensitive = names.stream().filter(n -> n.equalsIgnoreCase(derived)).collect(Collectors.toList());
+            final List<String> caseInsensitive = candidates.stream()
+                    .flatMap(c -> names.stream().filter(n -> n.equalsIgnoreCase(c)))
+                    .distinct()
+                    .collect(Collectors.toList());
             if (caseInsensitive.size() == 1) {
                 return caseInsensitive.get(0);
             }
             if (caseInsensitive.size() > 1) {
-                throw new IllegalArgumentException("The accessor-derived name '" + derived + "' is ambiguous. Matching fields: " + String.join(", ", caseInsensitive));
+                throw new IllegalArgumentException("The accessor-derived name is ambiguous. Matching fields: " + String.join(", ", caseInsensitive));
             }
-            throw new IllegalArgumentException("The field '" + derived + "' is missing. Available fields: " + String.join(", ", names));
+            if (candidates.isEmpty()) {
+                throw new IllegalArgumentException("Could not derive a field name from the given reference. Use an accessor method reference (e.g. Person::getFirstName) or a Kotlin property reference (e.g. Person::firstName) instead of a plain lambda. Available fields: " + String.join(", ", names));
+            }
+            throw new IllegalArgumentException("The field '" + String.join("', '", candidates) + "' is missing. Available fields: " + String.join(", ", names));
         }
 
         /**

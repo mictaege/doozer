@@ -24,6 +24,7 @@ repositories {
 dependencies {
     api("com.github.mictaege:lenientfun:1.1")
 
+    testImplementation(kotlin("stdlib"))
     testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
     testImplementation("org.hamcrest:hamcrest:3.0")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
